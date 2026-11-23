@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Environment variables
+.env
+.env.local
+server/.env
+client/.env
+
+# Expo & Metro
+.expo/
+client/.expo/
+dist/
+client/dist/
+web-build/
+
+# Native builds & binaries
+android/
+ios/
+*.apk
+*.aab
+
+# TypeScript & logs
+expo-env.d.ts
+*.tsbuildinfo
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS Files
+.DS_Store
+Thumbs.db
