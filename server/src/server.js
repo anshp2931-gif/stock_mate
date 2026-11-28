@@ -34,16 +34,18 @@ const app = (0, express_1.default)();
 const server = http_1.default.createServer(app);
 // ── Socket.IO ──────────────────────────────────────────────────
 exports.io = new socket_io_1.Server(server, {
-    cors: { origin: (process.env.ALLOWED_ORIGINS ?? '').split(','), credentials: true },
+    cors: { origin: '*', credentials: true },
     transports: ['websocket', 'polling'],
 });
 (0, sockets_1.setupSockets)(exports.io);
 // ── Global Middleware ──────────────────────────────────────────
-app.use((0, helmet_1.default)());
+app.use((0, helmet_1.default)({
+    crossOriginResourcePolicy: false,
+}));
 app.use((0, compression_1.default)());
 app.use((0, morgan_1.default)('combined', { stream: { write: (msg) => logger_1.logger.info(msg.trim()) } }));
 app.use((0, cors_1.default)({
-    origin: (process.env.ALLOWED_ORIGINS ?? '').split(','),
+    origin: (origin, callback) => callback(null, true),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
 }));
@@ -61,9 +63,24 @@ const limiter = (0, express_rate_limit_1.default)({
 const authLimiter = (0, express_rate_limit_1.default)({ windowMs: 15 * 60 * 1000, max: 20 });
 app.use('/api', limiter);
 app.use('/api/v1/auth', authLimiter);
-// ── Health ─────────────────────────────────────────────────────
+// ── Health & Welcome ──────────────────────────────────────────
+app.get('/', (_req, res) => {
+    res.json({
+        name: 'StockMate API',
+        version: '1.0.0',
+        status: 'running',
+        dbStatus: mongoose_1.default.connection.readyState === 1 ? 'connected' : 'disconnected',
+        health: '/health',
+    });
+});
 app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', uptime: process.uptime(), timestamp: new Date().toISOString() });
+    const isDbConnected = mongoose_1.default.connection.readyState === 1;
+    res.json({
+        status: isDbConnected ? 'ok' : 'degraded',
+        db: isDbConnected ? 'connected' : 'disconnected',
+        uptime: process.uptime(),
+        timestamp: new Date().toISOString()
+    });
 });
 // ── API Routes ─────────────────────────────────────────────────
 const BASE = '/api/v1';
@@ -82,17 +99,27 @@ app.use(errorHandler_1.notFound);
 app.use(errorHandler_1.errorHandler);
 // ── Database + Start ───────────────────────────────────────────
 async function start() {
+    // 1. Listen immediately on PORT so Render can detect open port
+    server.listen(PORT, '0.0.0.0', () => {
+        logger_1.logger.info(`🚀 StockMate API running on port ${PORT}`);
+        logger_1.logger.info(`🔌 Socket.IO ready`);
+    });
+
+    // 2. Connect to MongoDB
+    if (!process.env.MONGODB_URI) {
+        logger_1.logger.warn('⚠️ MONGODB_URI environment variable is not set! Using localhost fallback.');
+        logger_1.logger.warn('👉 On Render: Please add MONGODB_URI to your Environment Variables with your MongoDB Atlas cluster URI.');
+    }
+
     try {
-        await mongoose_1.default.connect(MONGODB);
-        logger_1.logger.info(`✅ MongoDB connected: ${MONGODB}`);
-        server.listen(PORT, '0.0.0.0', () => {
-            logger_1.logger.info(`🚀 StockMate API running on port ${PORT}`);
-            logger_1.logger.info(`🔌 Socket.IO ready`);
+        await mongoose_1.default.connect(MONGODB, {
+            serverSelectionTimeoutMS: 10000,
         });
+        logger_1.logger.info(`✅ MongoDB connected successfully: ${MONGODB.replace(/:([^:@]{4})[^:@]*@/, ':****@')}`);
     }
     catch (err) {
-        logger_1.logger.error('❌ Failed to start server', err);
-        process.exit(1);
+        logger_1.logger.error('❌ Failed to connect to MongoDB:', err.message);
+        logger_1.logger.warn('👉 The server is still running for healthchecks, but database queries will fail until a valid MONGODB_URI is provided.');
     }
 }
 mongoose_1.default.connection.on('error', (err) => logger_1.logger.error('DB error', err));
