@@ -71,9 +71,9 @@
       "typedRoutes": false
     },
     "extra": {
-      "apiUrl": "http://172.20.10.2:3000/api/v1",
-      "wsUrl": "ws://172.20.10.2:3000",
-      "appEnv": "development",
+      "apiUrl": "https://stock-mate-h2ds.onrender.com/api/v1",
+      "wsUrl": "wss://stock-mate-h2ds.onrender.com",
+      "appEnv": "production",
       "eas": {
         "projectId": "54f9611d-f9f9-4799-9e8a-d67ed446fe5c"
       }

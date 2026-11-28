@@ -15,7 +15,7 @@ const REFRESH_TOKEN_KEY = 'stockmate_refresh_token';
 // ── Axios instance ───────────────────────────────────────────────────────────
 const apiClient = axios.create({
   baseURL: config.apiUrl,
-  timeout: 15_000,
+  timeout: 30_000,
   headers: {
     'Content-Type': 'application/json',
     Accept: 'application/json'

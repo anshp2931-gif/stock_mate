@@ -57,13 +57,12 @@ const userSchema = new mongoose_1.Schema({
 userSchema.index({ email: 1, shopId: 1 }, { unique: true });
 userSchema.index({ shopId: 1 });
 // ── Pre-save hash ──────────────────────────────────────────────
-userSchema.pre('save', async function (next) {
+userSchema.pre('save', async function () {
     if (!this.isModified('password'))
-        return next();
+        return;
     this.password = await bcryptjs_1.default.hash(this.password, 12);
     if (!this.isNew)
         this.passwordChangedAt = new Date(Date.now() - 1000);
-    next();
 });
 // ── Methods ────────────────────────────────────────────────────
 userSchema.methods.comparePassword = function (candidate) {

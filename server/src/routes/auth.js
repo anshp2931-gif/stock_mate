@@ -41,65 +41,73 @@ router.post('/register', [
     (0, express_validator_1.body)('shopId').optional(),
     (0, express_validator_1.body)('shopName').optional(),
     (0, express_validator_1.body)('role').optional().isIn(['admin', 'manager', 'staff']),
-], async (req, res) => {
-    const errors = (0, express_validator_1.validationResult)(req);
-    if (!errors.isEmpty()) {
-        res.status(422).json({ success: false, message: 'Validation error', errors: errors.mapped() });
-        return;
-    }
-    const { name, email, password, shopId, shopName, role } = req.body;
-    // Check if email already registered
-    const existing = await User_1.User.findOne({ email });
-    if (existing) {
-        res.status(409).json({ success: false, message: 'Email already registered' });
-        return;
-    }
-    let assignedShopId = shopId;
-    if (!assignedShopId) {
-        // Auto-create shop for new user registering
-        const tempOwnerId = new mongoose_1.default.Types.ObjectId();
-        const newShop = await Shop_1.Shop.create({
-            name: shopName?.trim() || `${name}'s Store`,
-            ownerId: tempOwnerId,
+], async (req, res, next) => {
+    try {
+        const errors = (0, express_validator_1.validationResult)(req);
+        if (!errors.isEmpty()) {
+            res.status(422).json({ success: false, message: 'Validation error', errors: errors.mapped() });
+            return;
+        }
+        const { name, email, password, shopId, shopName, role } = req.body;
+        // Check if email already registered
+        const existing = await User_1.User.findOne({ email });
+        if (existing) {
+            res.status(409).json({ success: false, message: 'Email already registered' });
+            return;
+        }
+        let assignedShopId = shopId;
+        if (!assignedShopId) {
+            // Auto-create shop for new user registering
+            const tempOwnerId = new mongoose_1.default.Types.ObjectId();
+            const newShop = await Shop_1.Shop.create({
+                name: shopName?.trim() || `${name}'s Store`,
+                ownerId: tempOwnerId,
+            });
+            assignedShopId = newShop._id.toString();
+        }
+        const user = await User_1.User.create({
+            name,
+            email,
+            password,
+            shopId: assignedShopId,
+            role: role ?? 'admin',
         });
-        assignedShopId = newShop._id.toString();
+        // Update shop owner with actual user id
+        if (!shopId) {
+            await Shop_1.Shop.findByIdAndUpdate(assignedShopId, { ownerId: user._id });
+        }
+        sendTokens(user, 201, res);
+    } catch (err) {
+        next(err);
     }
-    const user = await User_1.User.create({
-        name,
-        email,
-        password,
-        shopId: assignedShopId,
-        role: role ?? 'admin',
-    });
-    // Update shop owner with actual user id
-    if (!shopId) {
-        await Shop_1.Shop.findByIdAndUpdate(assignedShopId, { ownerId: user._id });
-    }
-    sendTokens(user, 201, res);
 });
 // ── POST /auth/login ───────────────────────────────────────────
 router.post('/login', [
     (0, express_validator_1.body)('email').isEmail().normalizeEmail(),
     (0, express_validator_1.body)('password').notEmpty(),
-], async (req, res) => {
-    const errors = (0, express_validator_1.validationResult)(req);
-    if (!errors.isEmpty()) {
-        res.status(422).json({ success: false, message: 'Validation error' });
-        return;
+], async (req, res, next) => {
+    try {
+        const errors = (0, express_validator_1.validationResult)(req);
+        if (!errors.isEmpty()) {
+            res.status(422).json({ success: false, message: 'Validation error', errors: errors.mapped() });
+            return;
+        }
+        const { email, password } = req.body;
+        const user = await User_1.User.findOne({ email }).select('+password');
+        if (!user || !(await user.comparePassword(password))) {
+            res.status(401).json({ success: false, message: 'Invalid email or password' });
+            return;
+        }
+        if (!user.isActive) {
+            res.status(401).json({ success: false, message: 'Account deactivated' });
+            return;
+        }
+        user.lastLogin = new Date();
+        await user.save({ validateBeforeSave: false });
+        sendTokens(user, 200, res);
+    } catch (err) {
+        next(err);
     }
-    const { email, password } = req.body;
-    const user = await User_1.User.findOne({ email }).select('+password');
-    if (!user || !(await user.comparePassword(password))) {
-        res.status(401).json({ success: false, message: 'Invalid email or password' });
-        return;
-    }
-    if (!user.isActive) {
-        res.status(401).json({ success: false, message: 'Account deactivated' });
-        return;
-    }
-    user.lastLogin = new Date();
-    await user.save({ validateBeforeSave: false });
-    sendTokens(user, 200, res);
 });
 // ── POST /auth/refresh ─────────────────────────────────────────
 router.post('/refresh', async (req, res) => {

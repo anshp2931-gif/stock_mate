@@ -8,8 +8,8 @@ function notFound(req, _res, next) {
     next(new AppError_1.AppError(`Route ${req.method} ${req.originalUrl} not found`, 404));
 }
 function errorHandler(err, _req, res, _next) {
-    let statusCode = 500;
-    let message = 'Internal server error';
+    let statusCode = err.statusCode || 500;
+    let message = err.message || 'Internal server error';
     let errors;
     if (err instanceof AppError_1.AppError) {
         statusCode = err.statusCode;
@@ -40,6 +40,6 @@ function errorHandler(err, _req, res, _next) {
         success: false,
         message,
         ...(errors && { errors }),
-        ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
+        stack: err.stack,
     });
 }
