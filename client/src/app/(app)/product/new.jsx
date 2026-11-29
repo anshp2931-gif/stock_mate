@@ -57,9 +57,22 @@ export default function NewProductScreen() {
       Alert.alert('Required', 'SKU is required');
       return;
     }
-    if (!selectedCategoryId) {
-      Alert.alert('Required', 'Please select a category');
-      return;
+    let catId = selectedCategoryId;
+    if (!catId) {
+      if (categories.length === 0) {
+        try {
+          const autoCat = await categoryService.create({ name: 'General', description: 'General merchandise' });
+          const created = autoCat.data || autoCat;
+          catId = created.id || created._id?.toString();
+          setSelectedCategoryId(catId);
+        } catch {
+          Alert.alert('Required', 'Please create a category first via Menu (☰) -> Categories');
+          return;
+        }
+      } else {
+        Alert.alert('Required', 'Please select a category');
+        return;
+      }
     }
     const cost = parseFloat(costPrice) || 0;
     const sell = parseFloat(sellingPrice) || 0;
@@ -74,7 +87,7 @@ export default function NewProductScreen() {
         name: name.trim(),
         sku: sku.trim(),
         barcode: barcode.trim() || undefined,
-        categoryId: selectedCategoryId,
+        categoryId: catId,
         unit: unit.trim() || 'pcs',
         costPrice: cost,
         sellingPrice: sell,
@@ -114,36 +127,72 @@ export default function NewProductScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
-        {categories.length > 0 &&
         <View style={{ marginBottom: 14 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
             <Text style={styles.label}>Category *</Text>
+            <TouchableOpacity onPress={() => router.push('/(app)/categories')}>
+              <Text style={{ fontSize: 13, color: colors.primary, fontWeight: '700' }}>+ New Category</Text>
+            </TouchableOpacity>
+          </View>
+          {categories.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexDirection: 'row', marginTop: 4 }}>
               {categories.map((c) => {
-              const cId = c.id || c._id?.toString();
-              const isSelected = selectedCategoryId === cId;
-              return (
-                <TouchableOpacity
-                  key={cId}
-                  style={[
-                  styles.catChip,
-                  isSelected && { backgroundColor: colors.primary, borderColor: colors.primary }]
-                  }
-                  onPress={() => setSelectedCategoryId(cId)}>
-                  
-                    <Text
+                const cId = c.id || c._id?.toString();
+                const isSelected = selectedCategoryId === cId;
+                return (
+                  <TouchableOpacity
+                    key={cId}
                     style={[
-                    styles.catChipText,
-                    isSelected && { color: '#ffffff', fontWeight: '700' }]
-                    }>
-                    
+                      styles.catChip,
+                      isSelected && { backgroundColor: colors.primary, borderColor: colors.primary },
+                    ]}
+                    onPress={() => setSelectedCategoryId(cId)}
+                  >
+                    <Text
+                      style={[
+                        styles.catChipText,
+                        isSelected && { color: '#ffffff', fontWeight: '700' },
+                      ]}
+                    >
                       {c.name}
                     </Text>
-                  </TouchableOpacity>);
-
-            })}
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
-          </View>
-        }
+          ) : (
+            <TouchableOpacity
+              style={[
+                styles.catChip,
+                {
+                  backgroundColor: '#eff6ff',
+                  borderColor: '#3b82f6',
+                  borderWidth: 1,
+                  paddingVertical: 10,
+                  paddingHorizontal: 14,
+                  borderRadius: 10,
+                  alignSelf: 'flex-start',
+                  marginTop: 4,
+                },
+              ]}
+              onPress={async () => {
+                try {
+                  const newCat = await categoryService.create({ name: 'General', description: 'General merchandise' });
+                  const created = newCat.data || newCat;
+                  setCategories([created]);
+                  setSelectedCategoryId(created.id || created._id?.toString());
+                  Alert.alert('Category Added', 'Default "General" category created!');
+                } catch {
+                  router.push('/(app)/categories');
+                }
+              }}
+            >
+              <Text style={{ color: '#2563eb', fontWeight: '700', fontSize: 13 }}>
+                + Tap to auto-create "General" Category
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
 
         <View style={styles.card}>
           <Text style={styles.label}>Product Name *</Text>
